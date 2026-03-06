@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Burnout Escape</title>
+
+<style>
+body{
+  margin:0;
+  overflow:hidden;
+  background:#111;
+  font-family:Arial, Helvetica, sans-serif;
+}
+
+canvas{
+  display:block;
+  margin:auto;
+  background:#1a1a1a;
+}
+
+#ui{
+  position:absolute;
+  top:10px;
+  left:10px;
+  color:white;
+  font-size:22px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui">Score: <span id="score">0</span></div>
+
+<canvas id="game" width="900" height="600"></canvas>
+
+<script>
+
+const canvas = document.getElementById("game")
+const ctx = canvas.getContext("2d")
+
+let score = 0
+let speed = 4
+
+let baseGravity = 0.18
+let baseLift = -0.25
+
+let floating = false
+
+let showNice = false
+let niceTimer = 0
+let niceTriggered = false
+
+const playerImg = new Image()
+playerImg.src = "mattb.png"
+
+const player = {
+  x:120,
+  y:250,
+  width:80,
+  height:80,
+  vy:0
+}
+
+const burnoutWords = [
+
+"burnout","stress","overwork","exhaustion","fatigue","mental fatigue",
+"chronic stress","anxiety","panic","restlessness","worry","overthinking",
+"dread","depression","hopelessness","despair","numbness","emptiness",
+"apathy","low mood","insomnia","sleeplessness","brain fog","burned out",
+
+"deadlines","meetings","emails","inbox","micromanagement","performance review",
+"overtime","late nights","urgent request","follow-up","escalation",
+"status update","spreadsheet","calendar invite","task pile",
+
+"imposter syndrome","self doubt","perfectionism","pressure","expectations",
+
+"lack of sleep","low motivation","fatigue cycle","monotony","routine",
+
+"loneliness","isolation","detachment","meaninglessness","existential dread",
+
+// corporate buzzwords
+"synergy","circle back","touch base","leverage","low hanging fruit",
+"deep dive","bandwidth","alignment","stakeholders","deliverables",
+"value add","quick win","pipeline","moving the needle",
+"thought leadership","best practice","action item"
+
+]
+
+let obstacles = []
+let pickups = []
+
+function spawnObstacle(){
+
+  let word = burnoutWords[Math.floor(Math.random()*burnoutWords.length)]
+
+  obstacles.push({
+    x:canvas.width,
+    y:80 + Math.random()*420,
+    word:word,
+    size:20 + Math.random()*18
+  })
+}
+
+function spawnPickup(){
+
+  const items = [
+    {icon:"🚬",value:10},
+    {icon:"🍺",value:3}
+  ]
+
+  let item = items[Math.floor(Math.random()*items.length)]
+
+  pickups.push({
+    x:canvas.width,
+    y:50 + Math.random()*450,
+    type:item.icon,
+    value:item.value,
+    size:30
+  })
+}
+
+setInterval(spawnObstacle,1600)
+setInterval(spawnPickup,2200)
+
+document.addEventListener("keydown",e=>{
+  if(e.code==="Space" || e.code==="ArrowUp") floating=true
+})
+
+document.addEventListener("keyup",e=>{
+  if(e.code==="Space" || e.code==="ArrowUp") floating=false
+})
+
+document.addEventListener("mousedown",()=>floating=true)
+document.addEventListener("mouseup",()=>floating=false)
+
+function update(){
+
+  let difficulty = score * 0.002
+
+  let gravity = baseGravity + difficulty
+  let lift = baseLift - difficulty*0.6
+
+  if(floating){
+    player.vy += lift
+  }else{
+    player.vy += gravity
+  }
+
+  player.vy = Math.max(Math.min(player.vy,6),-4)
+
+  player.y += player.vy
+
+  if(player.y < 0){
+    player.y = 0
+    player.vy = 0
+  }
+
+  if(player.y + player.height > canvas.height){
+    player.y = canvas.height - player.height
+    player.vy = 0
+  }
+
+  obstacles.forEach(o=>{
+    o.x -= speed
+  })
+
+  pickups.forEach(p=>{
+    p.x -= speed
+  })
+
+  pickups = pickups.filter(p=>{
+
+    if(
+      player.x < p.x + p.size &&
+      player.x + player.width > p.x &&
+      player.y < p.y + p.size &&
+      player.y + player.height > p.y
+    ){
+      score += p.value
+
+      if(score >= 69 && !niceTriggered){
+        showNice = true
+        niceTimer = 120
+        niceTriggered = true
+      }
+
+      return false
+    }
+
+    return p.x > -50
+  })
+
+  obstacles = obstacles.filter(o=>{
+
+    ctx.font = o.size + "px Arial"
+    let width = ctx.measureText(o.word).width
+
+    if(
+      player.x < o.x + width &&
+      player.x + player.width > o.x &&
+      player.y < o.y &&
+      player.y + player.height > o.y - o.size
+    ){
+      alert("Overwhelmed by: " + o.word + "\nScore: " + score)
+      location.reload()
+    }
+
+    return o.x > -300
+  })
+
+  if(showNice){
+    niceTimer--
+    if(niceTimer <= 0){
+      showNice = false
+    }
+  }
+
+  document.getElementById("score").textContent = score
+}
+
+function draw(){
+
+  ctx.clearRect(0,0,canvas.width,canvas.height)
+
+  ctx.fillStyle="#333"
+  ctx.fillRect(0,canvas.height-50,canvas.width,50)
+
+  ctx.drawImage(playerImg,player.x,player.y,player.width,player.height)
+
+  ctx.fillStyle="#ff6b6b"
+
+  obstacles.forEach(o=>{
+    ctx.font = o.size + "px Arial"
+    ctx.fillText(o.word,o.x,o.y)
+  })
+
+  ctx.font="30px serif"
+
+  pickups.forEach(p=>{
+    ctx.fillText(p.type,p.x,p.y)
+  })
+
+  if(showNice){
+
+    ctx.fillStyle="rgba(0,0,0,0.5)"
+    ctx.fillRect(0,0,canvas.width,canvas.height)
+
+    ctx.fillStyle="#00ff88"
+    ctx.font="120px Arial"
+    ctx.textAlign="center"
+
+    ctx.fillText("NICE",canvas.width/2,canvas.height/2)
+
+    ctx.textAlign="left"
+  }
+}
+
+function loop(){
+  update()
+  draw()
+  requestAnimationFrame(loop)
+}
+
+loop()
+
+</script>
+
+</body>
+</html>
